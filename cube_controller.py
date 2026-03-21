@@ -187,9 +187,15 @@ class CubeController:
         while self.running:
             for i in range(self.led_count):
                 self._clear_buffer()
-                r, g, b = [int(v * 255) for v in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
                 if self._hardware_available:
-                    self.strip.setPixelColor(i, Color(r, g, b))
+                    # Draw the snake head + 4 trailing body segments
+                    for tail_idx in range(5):
+                        # Wrap cleanly around the cube using modulo
+                        pixel_idx = (i - tail_idx) % self.led_count
+                        # Decrement brightness by 15% for each segment (1.0, 0.85, 0.70, 0.55, 0.40)
+                        brightness = 1.0 - (0.15 * tail_idx)
+                        r, g, b = [int(v * 255 * brightness) for v in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
+                        self.strip.setPixelColor(pixel_idx, Color(r, g, b))
                 self.show()
                 hue = (hue + 0.02) % 1.0
                 time.sleep(0.01 * self.speed_multiplier)
