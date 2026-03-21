@@ -19,7 +19,8 @@ class CubeController:
     def __init__(self, size=SIDE_SIZE):
         self.size = size
         self.led_count = size * size * size
-        self.strip = PixelStrip(self.led_count, LED_PIN, LED_FREQ_HZ, LED_DMA, LED_INVERT, LED_BRIGHTNESS, LED_CHANNEL)
+        self.buffer_count = 10 # Extra padding pixels to flush latching on last LEDs
+        self.strip = PixelStrip(self.led_count + self.buffer_count, LED_PIN, LED_FREQ_HZ, LED_DMA, LED_INVERT, LED_BRIGHTNESS, LED_CHANNEL)
         
         try:
             self.strip.begin()
@@ -59,7 +60,7 @@ class CubeController:
 
     def clear(self):
         self.stop_animation()
-        for i in range(self.led_count):
+        for i in range(self.led_count + self.buffer_count):
             if self._hardware_available:
                 self.strip.setPixelColor(i, Color(0,0,0))
         self.show()
