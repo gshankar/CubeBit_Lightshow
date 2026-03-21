@@ -2,51 +2,53 @@ import time
 import threading
 import colorsys
 import math
-from rpi_ws281x import PixelStrip, Color
 
-# Cube:Bit configuration
-# Edit SIDE_SIZE to match your physical cube (e.g. 3 for 3x3x3, 4 for 4x4x4, 5 for 5x5x5)
+try:
+    import pyaudio
+    import numpy as np
+    PYAUDIO_AVAILABLE = True
+except ImportError:
+    PYAUDIO_AVAILABLE = False
+
+from rpi_ws281x import PixelStrip, Color
+from fonts import get_char_grid
+
 SIDE_SIZE = 5 
 LED_COUNT = SIDE_SIZE * SIDE_SIZE * SIDE_SIZE
-LED_PIN = 18          # GPIO pin connected to the pixels (18 uses PWM!).
-LED_FREQ_HZ = 800000  # LED signal frequency in hertz (usually 800khz)
-LED_DMA = 10          # DMA channel to use for generating signal (try 10)
-LED_BRIGHTNESS = 50   # Set to 0 for darkest and 255 for brightest
-LED_INVERT = False    # True to invert the signal
-LED_CHANNEL = 0       # set to '1' for GPIOs 13, 19, 41, 45 or 53
+LED_PIN = 18
+LED_FREQ_HZ = 800000
+LED_DMA = 10
+LED_BRIGHTNESS = 50
+LED_INVERT = False
+LED_CHANNEL = 0
 
 class CubeController:
     def __init__(self, size=SIDE_SIZE):
         self.size = size
         self.led_count = size * size * size
-        self.buffer_count = 10 # Extra padding pixels to flush latching on last LEDs
+        self.buffer_count = 10
         self.strip = PixelStrip(self.led_count + self.buffer_count, LED_PIN, LED_FREQ_HZ, LED_DMA, LED_INVERT, LED_BRIGHTNESS, LED_CHANNEL)
+        self.speed_multiplier = 1.0
         
         try:
             self.strip.begin()
             self._hardware_available = True
         except RuntimeError:
-            print("Warning: Failed to initialize WS281x. Are you running as root (sudo)?")
-            print("Running in mock mode for development.")
+            print("Warning: Failed to initialize WS281x. Running in mock mode.")
             self._hardware_available = False
 
         self.current_animation = None
         self.running = False
         self._thread = None
-        
         self.clear()
 
     def get_index(self, x, y, z):
-        """Map 3D coordinates (x, y, z) to 1D LED index."""
         if x < 0 or x >= self.size or y < 0 or y >= self.size or z < 0 or z >= self.size:
             return -1
-        
-        # Zig-Zag wiring on each layer
         if y % 2 == 0:
             layer_idx = (y * self.size) + x
         else:
             layer_idx = (y * self.size) + (self.size - 1 - x)
-        
         return (z * self.size * self.size) + layer_idx
 
     def set_pixel(self, x, y, z, color):
@@ -58,11 +60,16 @@ class CubeController:
         if self._hardware_available:
             self.strip.show()
 
-    def clear(self):
-        self.stop_animation()
+    def _clear_buffer(self):
         for i in range(self.led_count + self.buffer_count):
             if self._hardware_available:
                 self.strip.setPixelColor(i, Color(0,0,0))
+
+    def clear(self):
+        self.stop_animation()
+        self._clear_buffer()
+        self.show()
+        time.sleep(0.01)
         self.show()
 
     def fill(self, color):
@@ -71,32 +78,45 @@ class CubeController:
             if self._hardware_available:
                 self.strip.setPixelColor(i, color)
         self.show()
+        time.sleep(0.01)
+        self.show()
 
-    # --- Animations ---
-
-    def start_animation(self, name):
+    def start_animation(self, name, **kwargs):
         self.stop_animation()
         self.running = True
         
         algorithms = {
             "rainbow": self._anim_rainbow_fade,
             "layers": self._anim_layer_colours,
-            "strobe": self._anim_strobe
+            "strobe": self._anim_strobe,
+            "layer_up_white": self._anim_layer_up_white,
+            "layer_up_colour": self._anim_layer_up_colour,
+            "single_snake": self._anim_single_snake,
+            "cw_cascade": self._anim_cw_cascade,
+            "rainbow_shake": self._anim_rainbow_shake,
+            "audio_react": self._anim_audio_react,
+            "text_scroller": lambda: self._anim_text_scroller(kwargs.get('text', ''))
         }
         
         if name in algorithms:
+            if name == "audio_react" and not PYAUDIO_AVAILABLE:
+                self.running = False
+                return False, "Audio microphone (pyaudio) not initialized."
             self._thread = threading.Thread(target=algorithms[name])
             self._thread.start()
+            return True, ""
         else:
             self.running = False
+            return False, "Animation not found"
 
     def stop_animation(self):
         self.running = False
         if self._thread:
             self._thread.join()
+            self._thread = None
+            time.sleep(0.05)
 
     def _anim_rainbow_fade(self):
-        """Smoothly transitions all LEDs through the rainbow colors."""
         hue = 0.0
         while self.running:
             r, g, b = [int(x * 255) for x in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
@@ -106,10 +126,9 @@ class CubeController:
                     self.strip.setPixelColor(i, c)
             self.show()
             hue = (hue + 0.01) % 1.0
-            time.sleep(0.05)
+            time.sleep(0.05 * self.speed_multiplier)
 
     def _anim_layer_colours(self):
-        """Colors each Z layer distinctly, moving Top to Bottom."""
         hue_offset = 0.0
         while self.running:
             for z in range(self.size):
@@ -118,28 +137,170 @@ class CubeController:
                 c = Color(r, g, b)
                 for y in range(self.size):
                     for x in range(self.size):
-                        # Top to bottom index mapping
                         self.set_pixel(x, y, self.size - 1 - z, c) 
             self.show()
             hue_offset = (hue_offset - 0.05) % 1.0
-            time.sleep(0.1)
+            time.sleep(0.1 * self.speed_multiplier)
 
     def _anim_strobe(self):
-        """Flash white aggressively."""
         while self.running:
             for i in range(self.led_count):
                 if self._hardware_available:
                     self.strip.setPixelColor(i, Color(255, 255, 255))
             self.show()
-            time.sleep(0.05)
-            
+            time.sleep(0.05 * self.speed_multiplier)
             if not self.running: break
-            
             for i in range(self.led_count):
                 if self._hardware_available:
                     self.strip.setPixelColor(i, Color(0, 0, 0))
             self.show()
-            time.sleep(0.05)
+            time.sleep(0.05 * self.speed_multiplier)
 
-# Singleton cube for Flask
+    def _anim_layer_up_white(self):
+        while self.running:
+            for z in range(self.size):
+                self._clear_buffer()
+                for x in range(self.size):
+                    for y in range(self.size):
+                        self.set_pixel(x, y, z, Color(255, 255, 255))
+                self.show()
+                time.sleep(0.15 * self.speed_multiplier)
+                if not self.running: break
+
+    def _anim_layer_up_colour(self):
+        hue = 0.0
+        while self.running:
+            for z in range(self.size):
+                self._clear_buffer()
+                r, g, b = [int(v * 255) for v in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
+                c = Color(r, g, b)
+                for x in range(self.size):
+                    for y in range(self.size):
+                        self.set_pixel(x, y, z, c)
+                self.show()
+                hue = (hue + 0.1) % 1.0
+                time.sleep(0.15 * self.speed_multiplier)
+                if not self.running: break
+
+    def _anim_single_snake(self):
+        hue = 0.0
+        while self.running:
+            for i in range(self.led_count):
+                self._clear_buffer()
+                r, g, b = [int(v * 255) for v in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
+                if self._hardware_available:
+                    self.strip.setPixelColor(i, Color(r, g, b))
+                self.show()
+                hue = (hue + 0.02) % 1.0
+                time.sleep(0.01 * self.speed_multiplier)
+                if not self.running: break
+
+    def _draw_letter(self, letter, z, color):
+        s = self.size - 1
+        if letter == 'C':
+            for i in range(self.size):
+                self.set_pixel(0, i, z, color)
+                self.set_pixel(i, 0, z, color)
+                self.set_pixel(i, s, z, color)
+        elif letter == 'W':
+            for i in range(self.size):
+                self.set_pixel(0, i, z, color)
+                self.set_pixel(s, i, z, color)
+                self.set_pixel(i, s, z, color)
+            self.set_pixel(self.size // 2, self.size // 2, z, color)
+
+    def _anim_cw_cascade(self):
+        colors = [Color(255, 0, 0), Color(0, 0, 255)] 
+        letters = ['C', 'W']
+        while self.running:
+            for letter_idx, letter in enumerate(letters):
+                c = colors[letter_idx]
+                for z in range(self.size - 1, -1, -1):
+                    self._clear_buffer()
+                    self._draw_letter(letter, z, c)
+                    self.show()
+                    time.sleep(0.2 * self.speed_multiplier)
+                    if not self.running: break
+                if not self.running: break
+
+    def _get_perimeter(self):
+        s = self.size - 1
+        points = []
+        for x in range(s): points.append((x, 0))
+        for y in range(s): points.append((s, y))
+        for x in range(s, 0, -1): points.append((x, s))
+        for y in range(s, 0, -1): points.append((0, y))
+        return points
+
+    def _anim_rainbow_shake(self):
+        perimeter = self._get_perimeter()
+        offset = 0.0
+        while self.running:
+            self._clear_buffer()
+            for z in range(self.size):
+                for i, (x, y) in enumerate(perimeter):
+                    hue = (float(i) / len(perimeter) + offset) % 1.0
+                    r, g, b = [int(v * 255) for v in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
+                    self.set_pixel(x, y, z, Color(r, g, b))
+            self.show()
+            offset = (offset + 0.05) % 1.0
+            time.sleep(0.05 * self.speed_multiplier)
+
+    def _anim_text_scroller(self, text):
+        hue = 0.0
+        text += "  " # Add padding
+        while self.running:
+            for char in text:
+                grid = get_char_grid(char)
+                r, g, b = [int(v * 255) for v in colorsys.hsv_to_rgb(hue, 1.0, 1.0)]
+                c = Color(r, g, b)
+                for z in range(self.size - 1, -1, -1):
+                    self._clear_buffer()
+                    for y in range(5):
+                        for x in range(5):
+                            if grid[y][x]:
+                                offset = max(0, (self.size - 5) // 2)
+                                self.set_pixel(x + offset, y + offset, z, c)
+                    self.show()
+                    time.sleep(0.15 * self.speed_multiplier)
+                    if not self.running: break
+                hue = (hue + 0.2) % 1.0
+                if not self.running: break
+
+    def _anim_audio_react(self):
+        if not PYAUDIO_AVAILABLE: return
+        CHUNK, FORMAT, CHANNELS, RATE = 512, pyaudio.paInt16, 1, 44100
+        p = pyaudio.PyAudio()
+        try:
+            stream = p.open(format=FORMAT, channels=CHANNELS, rate=RATE, input=True, frames_per_buffer=CHUNK)
+        except OSError:
+            print("Microphone error!")
+            self.fill(Color(255,0,0)) 
+            p.terminate()
+            return
+            
+        while self.running:
+            try:
+                data = np.frombuffer(stream.read(CHUNK, exception_on_overflow=False), dtype=np.int16)
+                rms = math.sqrt(np.mean(data.astype(np.float32)**2))
+                vol = max(0, rms - 50)
+                level = min(self.size, int(vol / 400)) # Simple threshold
+                
+                self._clear_buffer()
+                for z in range(level):
+                    c = Color(0, 255, 0)
+                    if z >= self.size - 2: c = Color(255,0,0)
+                    elif z >= self.size // 2: c = Color(255,255,0)
+                    for x in range(self.size):
+                        for y in range(self.size):
+                            self.set_pixel(x,y,z, c)
+                self.show()
+            except Exception:
+                pass
+            time.sleep(0.01) # Reactivity remains fast
+            
+        stream.stop_stream()
+        stream.close()
+        p.terminate()
+
 cube = CubeController()

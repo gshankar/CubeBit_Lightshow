@@ -2,164 +2,233 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Cube:Bit Controller</title>
     <style>
         :root {
-            --bg-color: #121212;
-            --surface-color: #1e1e1e;
-            --primary: #bb86fc;
-            --secondary: #03dac6;
-            --text-main: #ffffff;
-            --text-muted: rgba(255,255,255,0.7);
+            --bg-color: #121212; --surface-color: #1e1e1e;
+            --primary: #bb86fc; --secondary: #03dac6;
+            --text-main: #ffffff; --text-muted: rgba(255,255,255,0.7);
         }
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
-            padding: 2rem;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color); color: var(--text-main);
+            margin: 0; padding: 1rem;
+            display: flex; flex-direction: column; align-items: center;
         }
         h1 {
             font-weight: 800;
             background: linear-gradient(45deg, var(--primary), var(--secondary));
-            -webkit-background-clip: text;
+            -webkit-background-clip: text; background-clip: text;
             -webkit-text-fill-color: transparent;
-            margin-bottom: 2rem;
-            text-align: center;
+            margin-bottom: 1rem; text-align: center; font-size: 1.8rem;
         }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1.5rem;
-            width: 100%;
-            max-width: 800px;
+        .tabs {
+            display: flex; gap: 0.5rem; margin-bottom: 1.5rem;
+            width: 100%; max-width: 800px;
+            overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: none;
         }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab {
+            padding: 0.8rem 1.2rem; background: var(--surface-color);
+            border-radius: 8px; cursor: pointer; font-weight: 600;
+            border: 1px solid rgba(255,255,255,0.05); white-space: nowrap;
+        }
+        .tab.active { background: var(--primary); color: var(--bg-color); }
+        .tab-content { display: none; width: 100%; max-width: 800px; }
+        .tab-content.active { display: block; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
         .card {
-            background: var(--surface-color);
-            padding: 1.5rem;
-            border-radius: 12px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            transition: transform 0.2s, border-color 0.2s;
-            cursor: pointer;
+            background: var(--surface-color); padding: 1.2rem;
+            border-radius: 12px; display: flex; flex-direction: column;
+            align-items: center; text-align: center;
             border: 1px solid rgba(255,255,255,0.05);
         }
-        .card:hover {
-            transform: translateY(-5px);
-            border-color: var(--primary);
-        }
-        .card h3 { margin: 0 0 1rem 0; font-size: 1.1rem;}
         .btn {
-            background: transparent;
-            color: var(--text-main);
-            border: 2px solid var(--primary);
-            padding: 0.6rem 1.5rem;
-            border-radius: 20px;
-            cursor: pointer;
-            font-weight: 600;
-            transition: all 0.2s;
-            width: 100%;
+            background: transparent; color: var(--text-main);
+            border: 2px solid var(--primary); padding: 0.6rem 1.2rem;
+            border-radius: 20px; cursor: pointer; font-weight: 600; width: 100%;
         }
-        .btn:hover {
-            background: var(--primary);
-            color: var(--bg-color);
+        .btn:hover { background: var(--primary); color: var(--bg-color); }
+        .btn-off { border-color: #cf6679; margin-bottom: 1rem; }
+        .btn-off:hover { background: #cf6679; }
+        
+        .slider-row { width: 100%; display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; text-align: left; }
+        input[type="range"] { width: 100%; accent-color: var(--primary); }
+        
+        .color-picker { width: 100%; height: 40px; border: none; border-radius: 8px; background: none; margin-bottom: 1rem; cursor: pointer; }
+        .layer-container { margin-bottom: 2rem; width: 100%; }
+        .layer-title { margin-bottom: 0.5rem; font-weight: 600; color: var(--secondary); text-align: center; }
+        .voxel-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+            aspect-ratio: 1; max-width: 300px; margin: 0 auto;
         }
-        .btn-off {
-            border-color: #cf6679;
+        .voxel {
+            background: #333; border-radius: 6px; cursor: pointer;
+            transition: transform 0.1s; width: 100%; aspect-ratio: 1;
         }
-        .btn-off:hover {
-            background: #cf6679;
+        .voxel:active { transform: scale(0.9); }
+        
+        #notification {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--secondary); color: var(--bg-color);
+            padding: 0.8rem 1.5rem; border-radius: 30px; font-weight: 600;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 1000;
         }
-        .color-picker-wrapper {
-            margin-top: 10px;
-            width: 100%;
-            display: flex;
-            justify-content: center;
-        }
-        .color-picker {
-            width: 80%;
-            height: 40px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            background: none;
-        }
-        .section-title {
-            width: 100%;
-            max-width: 800px;
-            margin-top: 2rem;
-            margin-bottom: 1rem;
-            font-size: 1.2rem;
-            color: var(--text-muted);
-            border-bottom: 1px solid var(--surface-color);
-            padding-bottom: 0.5rem;
+        
+        input[type="text"] {
+            width: 100%; padding: 0.8rem; margin-bottom: 1rem;
+            border-radius: 8px; border: none; background: #333; color: white;
+            box-sizing: border-box; font-size: 1rem;
         }
     </style>
 </head>
 <body>
     <h1>Cube:Bit Control Center</h1>
 
-    <div class="section-title">Power</div>
-    <div class="grid" style="grid-template-columns: 1fr;">
-        <div class="card" style="align-items: center;">
-            <button class="btn btn-off" onclick="sendCommand('/api/off')">Turn Off All LEDs</button>
-        </div>
+    <div class="tabs">
+        <div class="tab active" onclick="showTab('animations')">Animations</div>
+        <div class="tab" onclick="showTab('painter')">Voxel Painter</div>
+        <div class="tab" onclick="showTab('text')">Text Scroller</div>
     </div>
 
-    <div class="section-title">Animations</div>
-    <div class="grid">
-        <div class="card">
-            <h3>🌈 Rainbow Fade</h3>
-            <button class="btn" onclick="sendCommand('/api/animate/rainbow')">Play</button>
-        </div>
-        <div class="card">
-            <h3>🥞 Layer Colours</h3>
-            <button class="btn" onclick="sendCommand('/api/animate/layers')">Play</button>
-        </div>
-        <div class="card">
-            <h3>⚡ Strobe Effect</h3>
-            <button class="btn" onclick="sendCommand('/api/animate/strobe')">Play</button>
-        </div>
-    </div>
+    <button class="btn btn-off" onclick="sendCommand('/api/off')">Turn Off All LEDs</button>
 
-    <div class="section-title">Solid Color</div>
-    <div class="grid" style="grid-template-columns: 1fr;">
-        <div class="card">
-            <h3>Pick a color to fill the cube</h3>
-            <div class="color-picker-wrapper">
-                <input type="color" id="colorPicker" class="color-picker" value="#ff0000" onchange="sendColor()">
+    <!-- ANIMATIONS TAB -->
+    <div id="animations" class="tab-content active">
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <h3>Master Controls</h3>
+            <div class="slider-row">
+                <label>Speed (Faster -> Slower)</label>
+                <input type="range" min="0.1" max="2" step="0.1" value="1" onchange="sendControls({speed: this.value})">
+            </div>
+            <div class="slider-row">
+                <label>Brightness</label>
+                <input type="range" min="0" max="255" step="5" value="50" onchange="sendControls({brightness: this.value})">
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card" style="grid-column: 1 / -1; border-color: var(--secondary);">
+                <h3>🎵 Audio React</h3>
+                <p style="font-size:0.9rem; color:var(--text-muted); margin-top:0;">(Requires USB Microphone)</p>
+                <button class="btn" onclick="sendCommand('/api/animate/audio_react')">Listen to Room</button>
+            </div>
+            <div class="card"><h3>🌈 Rainbow Fade</h3><button class="btn" onclick="sendCommand('/api/animate/rainbow')">Play</button></div>
+            <div class="card"><h3>🥞 Layer Colours</h3><button class="btn" onclick="sendCommand('/api/animate/layers')">Play</button></div>
+            <div class="card"><h3>⚡ Strobe Effect</h3><button class="btn" onclick="sendCommand('/api/animate/strobe')">Play</button></div>
+            <div class="card"><h3>☁️ Layer Up (White)</h3><button class="btn" onclick="sendCommand('/api/animate/layer_up_white')">Play</button></div>
+            <div class="card"><h3>🎨 Layer Up (Colour)</h3><button class="btn" onclick="sendCommand('/api/animate/layer_up_colour')">Play</button></div>
+            <div class="card"><h3>🐍 Single Snake</h3><button class="btn" onclick="sendCommand('/api/animate/single_snake')">Play</button></div>
+            <div class="card"><h3>🔠 C-W Cascade</h3><button class="btn" onclick="sendCommand('/api/animate/cw_cascade')">Play</button></div>
+            <div class="card"><h3>🌪️ Rainbow Shake</h3><button class="btn" onclick="sendCommand('/api/animate/rainbow_shake')">Play</button></div>
+            
+            <div class="card" style="grid-column: 1 / -1;">
+                <h3>Solid Color Fill</h3>
+                <input type="color" id="fillPicker" class="color-picker" value="#ff0000" onchange="sendColor()">
             </div>
         </div>
     </div>
 
+    <!-- VOXEL PAINTER TAB -->
+    <div id="painter" class="tab-content">
+        <div class="card" style="margin-bottom: 1.5rem;">
+            <h3>Paint Brush Color</h3>
+            <input type="color" id="brushColor" class="color-picker" value="#03dac6">
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0;">Tap a square to instantly light its pixel on the physical cube.</p>
+        </div>
+        <div id="layers-container"></div>
+    </div>
+
+    <!-- TEXT SCROLLER TAB -->
+    <div id="text" class="tab-content">
+        <div class="card">
+            <h3>Send a Message</h3>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Type a short word to cascade it down the cube.</p>
+            <input type="text" id="textInput" placeholder="HELLO">
+            <button class="btn" onclick="sendText()">Scroll Text</button>
+        </div>
+    </div>
+
+    <div id="notification">Action Success!</div>
+
     <script>
+        function showTab(id) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function showNotification(msg) {
+            const notif = document.getElementById('notification');
+            notif.innerText = msg;
+            notif.style.opacity = 1;
+            setTimeout(() => notif.style.opacity = 0, 2000);
+        }
+
         function sendCommand(url) {
             fetch(url, { method: 'POST' })
                 .then(r => r.json())
-                .then(d => console.log('Success:', d))
-                .catch(e => console.error('Error:', e));
+                .then(d => {
+                    if (d.status === "error") alert(d.message);
+                    else showNotification('Started!');
+                });
+        }
+
+        function sendControls(data) {
+            fetch('/api/controls', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            }).then(() => showNotification('Updated!'));
         }
 
         function sendColor() {
-            const hex = document.getElementById('colorPicker').value;
-            const r = parseInt(hex.substr(1,2), 16);
-            const g = parseInt(hex.substr(3,2), 16);
-            const b = parseInt(hex.substr(5,2), 16);
+            const hex = document.getElementById('fillPicker').value;
+            const r = parseInt(hex.substr(1,2), 16), g = parseInt(hex.substr(3,2), 16), b = parseInt(hex.substr(5,2), 16);
+            fetch('/api/color', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r, g, b }) });
+        }
+
+        function sendText() {
+            const text = document.getElementById('textInput').value;
+            if(!text) return;
+            fetch('/api/text', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })
+                .then(r => r.json()).then(d => {
+                    if(d.status === "error") alert(d.message);
+                    else showNotification('Message Sent!');
+                });
+        }
+
+        // Generate Voxel Painter Grids mapping Z from logic perfectly to frontend
+        const container = document.getElementById('layers-container');
+        for (let z = 4; z >= 0; z--) { // Top physical layer (z=4) down to bottom (z=0)
+            const wrapper = document.createElement('div');
+            wrapper.className = 'layer-container';
+            wrapper.innerHTML = `<div class="layer-title">Layer ${z+1} (Z=${z}) ${z===4 ? '(Top)' : z===0 ? '(Bottom)' : ''}</div>`;
+            const grid = document.createElement('div');
+            grid.className = 'voxel-grid';
             
-            fetch('/api/color', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ r, g, b })
-            })
-            .then(r => r.json())
-            .then(d => console.log('Color set:', d))
-            .catch(e => console.error('Error:', e));
+            for (let y = 0; y < 5; y++) {
+                for (let x = 0; x < 5; x++) {
+                    const voxel = document.createElement('div');
+                    voxel.className = 'voxel';
+                    voxel.onclick = function() {
+                        const hex = document.getElementById('brushColor').value;
+                        const r = parseInt(hex.substr(1,2), 16), g = parseInt(hex.substr(3,2), 16), b = parseInt(hex.substr(5,2), 16);
+                        voxel.style.background = hex;
+                        fetch('/api/paint', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ x, y, z, r, g, b })
+                        });
+                    };
+                    grid.appendChild(voxel);
+                }
+            }
+            wrapper.appendChild(grid);
+            container.appendChild(wrapper);
         }
     </script>
 </body>

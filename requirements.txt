@@ -1,2 +1,4 @@
 flask
 rpi_ws281x
+numpy
+pyaudio
