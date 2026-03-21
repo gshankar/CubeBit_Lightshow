@@ -1,0 +1,14 @@
+# Presentation / Project Summaries
+CubeBit_Project_Summary.md
+
+# Python Caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+env/
+venv/
+.venv/
+env.bak/
+venv.bak/

@@ -82,7 +82,7 @@ class CubeController:
         self.show()
 
     def start_animation(self, name, **kwargs):
-        self.stop_animation()
+        self.clear()
         self.running = True
         
         algorithms = {
