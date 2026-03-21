@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cube:Bit Controller</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e1e;
+            --primary: #bb86fc;
+            --secondary: #03dac6;
+            --text-main: #ffffff;
+            --text-muted: rgba(255,255,255,0.7);
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            font-weight: 800;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            width: 100%;
+            max-width: 800px;
+        }
+        .card {
+            background: var(--surface-color);
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.2s, border-color 0.2s;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: var(--primary);
+        }
+        .card h3 { margin: 0 0 1rem 0; font-size: 1.1rem;}
+        .btn {
+            background: transparent;
+            color: var(--text-main);
+            border: 2px solid var(--primary);
+            padding: 0.6rem 1.5rem;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            width: 100%;
+        }
+        .btn:hover {
+            background: var(--primary);
+            color: var(--bg-color);
+        }
+        .btn-off {
+            border-color: #cf6679;
+        }
+        .btn-off:hover {
+            background: #cf6679;
+        }
+        .color-picker-wrapper {
+            margin-top: 10px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+        .color-picker {
+            width: 80%;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: none;
+        }
+        .section-title {
+            width: 100%;
+            max-width: 800px;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--surface-color);
+            padding-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>Cube:Bit Control Center</h1>
+
+    <div class="section-title">Power</div>
+    <div class="grid" style="grid-template-columns: 1fr;">
+        <div class="card" style="align-items: center;">
+            <button class="btn btn-off" onclick="sendCommand('/api/off')">Turn Off All LEDs</button>
+        </div>
+    </div>
+
+    <div class="section-title">Animations</div>
+    <div class="grid">
+        <div class="card">
+            <h3>🌈 Rainbow Fade</h3>
+            <button class="btn" onclick="sendCommand('/api/animate/rainbow')">Play</button>
+        </div>
+        <div class="card">
+            <h3>🥞 Layer Colours</h3>
+            <button class="btn" onclick="sendCommand('/api/animate/layers')">Play</button>
+        </div>
+        <div class="card">
+            <h3>⚡ Strobe Effect</h3>
+            <button class="btn" onclick="sendCommand('/api/animate/strobe')">Play</button>
+        </div>
+    </div>
+
+    <div class="section-title">Solid Color</div>
+    <div class="grid" style="grid-template-columns: 1fr;">
+        <div class="card">
+            <h3>Pick a color to fill the cube</h3>
+            <div class="color-picker-wrapper">
+                <input type="color" id="colorPicker" class="color-picker" value="#ff0000" onchange="sendColor()">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function sendCommand(url) {
+            fetch(url, { method: 'POST' })
+                .then(r => r.json())
+                .then(d => console.log('Success:', d))
+                .catch(e => console.error('Error:', e));
+        }
+
+        function sendColor() {
+            const hex = document.getElementById('colorPicker').value;
+            const r = parseInt(hex.substr(1,2), 16);
+            const g = parseInt(hex.substr(3,2), 16);
+            const b = parseInt(hex.substr(5,2), 16);
+            
+            fetch('/api/color', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ r, g, b })
+            })
+            .then(r => r.json())
+            .then(d => console.log('Color set:', d))
+            .catch(e => console.error('Error:', e));
+        }
+    </script>
+</body>
+</html>
