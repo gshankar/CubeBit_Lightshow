@@ -32,7 +32,13 @@ def animate(name):
 def set_controls():
     data = request.json
     if 'speed' in data:
-        cube.speed_multiplier = float(data['speed'])
+        val = int(data['speed'])
+        # 0 is slowest (20x sleep multiplier), 5 is normal (1.0x), 10 is fastest (0.1x)
+        speed_map = {
+            0: 20.0, 1: 15.0, 2: 10.0, 3: 5.0, 4: 2.0, 
+            5: 1.0, 6: 0.8, 7: 0.5, 8: 0.3, 9: 0.2, 10: 0.1
+        }
+        cube.speed_multiplier = speed_map.get(val, 1.0)
     if 'brightness' in data:
         val = int(data['brightness'])
         if cube._hardware_available:

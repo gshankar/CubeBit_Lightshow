@@ -100,8 +100,11 @@
         <div class="card" style="margin-bottom: 1.5rem;">
             <h3>Master Controls</h3>
             <div class="slider-row">
-                <label>Speed (Faster -> Slower)</label>
-                <input type="range" min="0.1" max="2" step="0.1" value="1" onchange="sendControls({speed: this.value})">
+                <label style="margin-bottom: 0.2rem;">Animation Speed</label>
+                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted);">
+                    <span>Slower</span><span>Faster</span>
+                </div>
+                <input type="range" min="0" max="10" step="1" value="5" onchange="sendControls({speed: this.value})">
             </div>
             <div class="slider-row">
                 <label>Brightness</label>
