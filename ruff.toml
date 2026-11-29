@@ -1,0 +1,12 @@
+line-length = 100
+# Conservative floor for Raspberry Pi OS on the Pi Zero.
+target-version = "py39"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# E501: the formatter owns line length; long strings are left as written.
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# conftest stubs rpi_ws281x before the app is imported, on purpose.
+"tests/conftest.py" = ["E402"]

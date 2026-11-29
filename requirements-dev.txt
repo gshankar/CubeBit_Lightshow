@@ -1,0 +1,4 @@
+# Off-Pi testing only: tests stub rpi_ws281x, so it is not needed here.
+flask
+pytest
+ruff==0.17.6
