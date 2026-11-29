@@ -37,6 +37,17 @@ Once running, open a web browser on your phone or computer and navigate to:
 
 (If your router blocks .local addresses, you may need to use its actual numerical IP address).
 
+## Tests
+
+The tests run on any machine, no Pi needed: they stub `rpi_ws281x`, so the controller starts in
+mock mode, and hit every route of the Flask app. CI runs them plus ruff on every push.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+ruff check . && ruff format --check .
+```
+
 ## Creating New Animations
 You can easily add new animations by:
 1. Creating a new method in the `CubeController` class in `cube_controller.py`.
