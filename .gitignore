@@ -12,3 +12,7 @@ venv/
 .venv/
 env.bak/
 venv.bak/
+
+# Elephant / Goldfish: local-only agent notes and specs
+/CLAUDE.md
+design/specs/
